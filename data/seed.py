@@ -1,0 +1,10 @@
+INITIAL_CHILDREN = [
+    {"id": 101, "name": "Rohan M.", "age": 14, "gender": "Male", "height": 75.0, "weight": 6.7, "city": "Bikaner", "state": "Rajasthan", "status": "SAM", "zScore": -3.4, "cost": "₹7.80", "condition": "Severe Wasting & Heat Dehydration"},
+    {"id": 102, "name": "Chotu K.", "age": 11, "gender": "Male", "height": 71.0, "weight": 6.1, "city": "Gaya", "state": "Bihar", "status": "SAM", "zScore": -3.2, "cost": "₹7.50", "condition": "Post-Diarrheal Recovery"},
+    {"id": 103, "name": "Tenzin D.", "age": 22, "gender": "Female", "height": 81.0, "weight": 8.0, "city": "Leh", "state": "Ladakh", "status": "SAM", "zScore": -3.1, "cost": "₹9.00", "condition": "Cold-Climate Calorie Deficit"},
+    {"id": 104, "name": "Diya S.", "age": 19, "gender": "Female", "height": 79.5, "weight": 8.3, "city": "Belagavi", "state": "Karnataka", "status": "MAM", "zScore": -2.3, "cost": "₹7.80", "condition": "Iron Deficiency / Anemia Watch"},
+    {"id": 105, "name": "Ananya P.", "age": 30, "gender": "Female", "height": 87.0, "weight": 9.8, "city": "Cuttack", "state": "Odisha", "status": "MAM", "zScore": -2.5, "cost": "₹8.20", "condition": "Picky Appetite & Low Protein"},
+    {"id": 108, "name": "Aarav K.", "age": 28, "gender": "Male", "height": 89.0, "weight": 12.6, "city": "Mysuru", "state": "Karnataka", "status": "Normal", "zScore": 0.1, "cost": "₹8.50", "condition": "Healthy Growth Trajectory"},
+    {"id": 109, "name": "Meera N.", "age": 36, "gender": "Female", "height": 95.0, "weight": 14.1, "city": "Thrissur", "state": "Kerala", "status": "Normal", "zScore": -0.2, "cost": "₹8.50", "condition": "Healthy / Active Poshan Vatika"},
+    {"id": 110, "name": "Karthik R.", "age": 42, "gender": "Male", "height": 99.0, "weight": 15.2, "city": "Madurai", "state": "Tamil Nadu", "status": "Normal", "zScore": -0.3, "cost": "₹8.20", "condition": "Healthy Growth"}
+]

@@ -1,0 +1,67 @@
+STATE_STAPLES = {
+    "Karnataka": "Ragi (Finger Millet), Jowar & Drumstick Leaves",
+    "Tamil Nadu": "Kambu (Pearl Millet), Parboiled Rice & Moringa",
+    "Kerala": "Red/Parboiled Rice, Coconut & Banana/Jackfruit",
+    "Andhra Pradesh": "Jowar, Rice & Gongura/Drumstick Leaves",
+    "Telangana": "Jowar, Bajra & Red Gram Dal",
+    "Punjab": "Whole Wheat, Makki (Corn) & Mustard Greens",
+    "Haryana": "Bajra, Whole Wheat & Chana Dal",
+    "Himachal Pradesh": "Maize, Red Rice, Rajma & Buckwheat",
+    "Uttarakhand": "Mandua (Ragi), Jhangora & Bhatt Dal",
+    "Jammu and Kashmir": "Rice, Maize, Rajma & Haak Greens",
+    "Ladakh": "Barley (Tsampa), Wheat & Dried Apricot/Peas",
+    "Uttar Pradesh": "Wheat, Bajra, Sattu & Arhar Dal",
+    "Delhi": "Wheat, Sattu & Seasonal Greens",
+    "Rajasthan": "Bajra, Moth Dal, Guar & Sattu",
+    "Gujarat": "Bajra, Jowar, Moong & Methi",
+    "Maharashtra": "Jowar, Bajra, Groundnut & Matki",
+    "Madhya Pradesh": "Wheat, Jowar, Chana & Kodo Millet",
+    "Chhattisgarh": "Rice, Kodo-Kutki Millet & Bhaji Greens",
+    "West Bengal": "Parboiled Rice, Masoor Dal & Pumpkin/Greens",
+    "Bihar": "Sattu (Roasted Gram), Rice, Wheat & Masoor Dal",
+    "Jharkhand": "Ragi (Marua), Rice & Horse Gram",
+    "Odisha": "Parboiled Rice, Mandia (Ragi) & Drumstick",
+    "Assam": "Joha/Parboiled Rice, Black Gram & Greens",
+    "Arunachal Pradesh": "Rice, Maize, Millet & Local Greens",
+    "Sikkim": "Finger Millet (Kodo), Buckwheat & Soybeans",
+}
+
+STATE_ZONES = {
+    "Karnataka": "South", "Tamil Nadu": "South", "Kerala": "South", "Andhra Pradesh": "South", "Telangana": "South",
+    "Maharashtra": "West", "Gujarat": "West", "Rajasthan": "West", "Madhya Pradesh": "Central", "Chhattisgarh": "Central",
+    "Uttar Pradesh": "North", "Punjab": "North", "Haryana": "North", "Himachal Pradesh": "North",
+    "Uttarakhand": "North", "Jammu and Kashmir": "North", "Ladakh": "North", "Delhi": "North",
+    "Bihar": "East", "Jharkhand": "East", "West Bengal": "East", "Odisha": "East",
+    "Assam": "North-East", "Sikkim": "North-East", "Arunachal Pradesh": "North-East",
+}
+
+ALIASES = {
+    "NCT": "Delhi", "National Capital Territory of Delhi": "Delhi", "Orissa": "Odisha",
+    "Jammu & Kashmir": "Jammu and Kashmir", "Uttaranchal": "Uttarakhand", "Pondicherry": "Puducherry"
+}
+
+STATE_GEO = {k: dict(lat=v[0], lon=v[1], normal=v[2], mam=v[3], sam=v[4], thr=v[5], awcs=v[6], scheme=v[7]) for k, v in {
+    "Ladakh": (34.2, 77.6, 85.4, 11.8, 2.8, 92.1, 1140, "Barley & Apricot Poshan"),
+    "Jammu and Kashmir": (33.8, 75.0, 84.1, 12.9, 3.0, 91.5, 28599, "Rajma-Haak Winter Drive"),
+    "Himachal Pradesh": (31.9, 77.2, 86.9, 10.9, 2.2, 95.6, 18925, "Himalayan Millet THR"),
+    "Punjab": (30.9, 75.5, 86.4, 11.2, 2.4, 95.2, 27314, "Suposhit Punjab"),
+    "Uttarakhand": (30.1, 79.2, 84.8, 12.4, 2.8, 93.4, 20067, "Mandua-Jhangora Poshan"),
+    "Haryana": (29.1, 76.1, 85.1, 12.1, 2.8, 94.1, 25962, "Panjiri & Fortified Milk"),
+    "Delhi": (28.6, 77.2, 82.0, 14.5, 3.5, 92.0, 10900, "Delhi Poshan Mission"),
+    "Rajasthan": (26.9, 73.8, 78.4, 16.9, 4.7, 89.0, 62010, "Poshan Vatika & Bajra Mix"),
+    "Uttar Pradesh": (26.8, 80.9, 77.9, 17.2, 4.9, 88.4, 189796, "Sambhav Abhiyaan"),
+    "Bihar": (25.6, 85.1, 76.5, 18.1, 5.4, 87.6, 114989, "Annaprashan & Sattu"),
+    "Sikkim": (27.5, 88.5, 87.2, 10.6, 2.2, 96.1, 1308, "Organic Millet Poshan"),
+    "Assam": (26.2, 92.9, 80.8, 15.1, 4.1, 91.0, 62153, "Poshan Vatika"),
+    "Arunachal Pradesh": (28.2, 94.7, 83.5, 13.4, 3.1, 91.8, 6225, "Indigenous Millet Mission"),
+    "West Bengal": (22.9, 87.9, 82.0, 14.5, 3.5, 92.8, 119481, "Egg-Fortified Hot Meals"),
+    "Jharkhand": (23.6, 85.3, 77.2, 17.6, 5.2, 88.9, 38432, "Samar Campaign & Ragi THR"),
+    "Gujarat": (22.3, 71.2, 80.1, 15.6, 4.3, 93.1, 53029, "Bal Shakti Premix"),
+    "Madhya Pradesh": (23.5, 78.0, 78.8, 16.4, 4.8, 90.5, 97135, "Dastak & Bal Sanjeevani"),
+    "Chhattisgarh": (21.3, 81.9, 80.5, 15.3, 4.2, 91.8, 52474, "Mukhyamantri Suposhan"),
+    "Odisha": (20.5, 84.4, 81.9, 14.3, 3.8, 94.0, 74154, "Mandia Laddu & Mamata"),
+    "Maharashtra": (19.4, 76.0, 81.5, 14.8, 3.7, 91.2, 110219, "Rajmata Jijau Mission"),
+    "Telangana": (17.9, 79.2, 83.4, 13.5, 3.1, 93.7, 35700, "Balamrutham"),
+    "Andhra Pradesh": (15.9, 79.7, 84.0, 13.0, 3.0, 94.2, 55607, "Sampoorna Poshana"),
+    "Karnataka": (14.7, 75.7, 84.2, 13.1, 2.7, 94.5, 65911, "Ksheera Bhagya & Millet THR"),
+    "Kerala": (10.4
