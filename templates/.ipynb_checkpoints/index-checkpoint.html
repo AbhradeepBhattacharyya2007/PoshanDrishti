@@ -1,102 +1,622 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoshanDrishti · Sahi Poshan, Bachpan Roshan</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoshanDrishti — Sahi Poshan, Bachpan Roshan</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root { --saffron: #ea580c; --navy: #1e3a8a; --green: #15803d; --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --border: #e2e8f0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+    .tricolor-bar { height: 6px; background: linear-gradient(90deg, #ff9933 33.3%, #ffffff 33.3%, #ffffff 66.6%, #138808 66.6%); }
+    header { background: linear-gradient(135deg, #fff7ed 0%, #ffffff 55%, #f0fdf4 100%); border-bottom: 1px solid var(--border); padding: 14px 24px; }
+    .header-inner { max-width: 1380px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .brand h1 { font-size: 1.45rem; color: var(--navy); font-weight: 800; }
+    .brand span { font-size: 0.85rem; color: var(--saffron); font-weight: 700; }
+    .nav-bar { max-width: 1380px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 9px 15px; border-radius: 10px; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+    .nav-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    main { max-width: 1380px; margin: 20px auto; padding: 0 20px 50px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; border-top: 4px solid var(--navy); }
+    .kpi-card.green { border-top-color: var(--green); }
+    .kpi-card.yellow { border-top-color: #eab308; }
+    .kpi-card.red { border-top-color: #dc2626; }
+    .kpi-card small { color: var(--muted); font-weight: 700; text-transform: uppercase; font-size: 0.74rem; }
+    .kpi-card h2 { font-size: 1.7rem; margin: 4px 0; }
+    .two-col-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .three-col-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .glass-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 18px; }
+    .top-navy { border-top: 4px solid var(--navy); }
+    .chart-wrap { position: relative; height: 270px; margin-top: 10px; }
+    .status-badge { padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 0.78rem; }
+    .status-Normal { background: #dcfce7; color: #166534; }
+    .status-MAM { background: #fef9c3; color: #854d0e; }
+    .status-SAM { background: #fee2e2; color: #991b1b; }
+    .badge-jan { background: #eff6ff; color: var(--navy); padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .tag { background: #f1f5f9; color: #334155; padding: 3px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--navy); font-weight: 800; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
+    label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 0.9rem; background: #fff; }
+    .btn-primary { background: linear-gradient(135deg, var(--saffron), #c2410c); color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .btn-navy { background: var(--navy); color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+    .btn-tiny { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .stat-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .stat-box { padding: 10px; border-radius: 10px; text-align: center; }
+    .stat-box.green { background: #dcfce7; color: #166534; }
+    .stat-box.yellow { background: #fef9c3; color: #854d0e; }
+    .stat-box.red { background: #fee2e2; color: #991b1b; }
+    .recipe-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 15px; }
+    .recipe-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .recipe-drawer ul, .recipe-drawer ol { margin: 6px 0 0 18px; font-size: 0.83rem; color: #334155; }
+    .sim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+    .sim-pill { background: #f8fafc; border: 1px solid var(--border); padding: 10px; border-radius: 10px; }
+    .sim-pill strong { display: block; font-size: 1.15rem; color: var(--navy); }
+    .chat-box { height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #f8fafc; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 82%; padding: 11px 14px; border-radius: 14px; font-size: 0.9rem; white-space: pre-wrap; }
+    .msg.bot { background: #ffffff; border: 1px solid var(--border); align-self: flex-start; }
+    .msg.user { background: var(--navy); color: #ffffff; align-self: flex-end; }
+  </style>
 </head>
 <body>
-<div class="tricolor"></div>
-<header class="topbar">
-  <div class="brand"><span class="logo">🌾</span><div><h1>PoshanDrishti</h1><small>Sahi Poshan, Bachpan Roshan</small></div></div>
-  <nav id="nav">
-    <button data-v="dash" class="on">Dashboard</button><button data-v="map">India Map</button><button data-v="trends">Trends</button>
-    <button data-v="assess">Assess Child</button><button data-v="recipes">Recipes</button>
-    <button data-v="card">Health Card</button><button data-v="lab">Climate Lab</button>
-  </nav>
-</header>
-<main>
-  <section id="v-dash" class="view on">
-    <div class="hero"><div><span class="pill">ICDS · Poshan 2.0</span><h2>Every child counts.<br>Every meal matters.</h2><p>Track growth, plan regional meals and spot climate risks across Anganwadi centres in all 36 states &amp; UTs.</p>
-      <div class="row gap" style="justify-content:flex-start"><button class="btn" onclick="show('assess')">Assess a child</button><button class="btn ghost" onclick="show('map')">Explore the map</button></div></div><div class="hero-art">🌾🥣🧒</div></div>
-    <div class="kpis" id="kpis"></div>
-    <div class="grid2">
-      <div class="card"><h3>Nutrition status</h3><div class="chart"><canvas id="c-doughnut"></canvas></div></div>
-      <div class="card"><h3>By age group</h3><div class="chart"><canvas id="c-cohort"></canvas></div></div>
+  <div class="tricolor-bar"></div>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>🇮🇳 PoshanDrishti — Anganwadi Child Nutrition Intelligence</h1>
+        <span>"Sahi Poshan, Bachpan Roshan" • ICDS 0–6 Years Growth & Regional Diet Portal</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <span class="badge-jan">Live Open-Meteo Telemetry</span>
+        <span class="badge-jan">WHO Z-Score Engine</span>
+      </div>
     </div>
-    <div class="card">
-      <div class="row"><h3>Child directory</h3><div class="row gap">
-        <select id="f-state"></select>
-        <select id="f-status"><option value="All">All statuses</option><option>SAM</option><option>MAM</option><option>Normal</option></select></div></div>
-      <div class="scroll"><table><thead><tr><th>Child</th><th>Age</th><th>Location</th><th>Vitals</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
-    </div>
-  </section>
+    <nav class="nav-bar">
+      <button class="nav-btn active" data-target="analytics">📊 Analytics & Registry</button>
+      <button class="nav-btn" data-target="india-map">🗺️ All-India State Map (36)</button>
+      <button class="nav-btn" data-target="assessor">🩺 Child Growth Assessor</button>
+      <button class="nav-btn" data-target="ai-lab">🧪 14-Day Climate Radar & Budget</button>
+      <button class="nav-btn" data-target="recipes">🍲 Regional ICDS Recipes</button>
+      <button class="nav-btn" data-target="health-card">🪪 Rx Health Cards (PDF)</button>
+      <button class="nav-btn" data-target="chatbot">🤖 Poshan Sahayak AI</button>
+    </nav>
+  </header>
 
-  <section id="v-map" class="view">
-    <div class="card"><div class="row"><div><h3>Child nutrition across India</h3><p class="muted">Click a bubble for state details. Figures are illustrative demo data.</p></div>
-      <select id="m-metric"><option value="normal">Healthy growth %</option><option value="sam">SAM prevalence %</option><option value="thr">THR coverage %</option></select></div>
-      <div class="row gap" style="justify-content:flex-start;margin-top:14px"><select id="m-jump"></select><span class="legend"><i style="background:#16a34a"></i>Good <i style="background:#f97316"></i>Watch <i style="background:#dc2626"></i>Concern · bubble size = Anganwadi centres</span></div>
-      <div class="grid2 map-grid"><div id="map"></div><div id="detail"></div></div></div>
-  </section>
+  <main>
+    <!-- 1. ANALYTICS & REGISTRY -->
+    <section id="view-analytics" class="view-section active">
+      <div class="kpi-grid">
+        <div class="kpi-card"><small>Total Enrolled Beneficiaries</small><h2 id="kpi-total-kids">—</h2><span id="kpi-states-sub" style="font-size:0.8rem;color:#475569;">Loading...</span></div>
+        <div class="kpi-card green"><small>Normal Growth (Green)</small><h2 id="kpi-normal-kids" style="color:#15803d;">—</h2><span style="font-size:0.8rem;color:#475569;">Z-Score ≥ -2.0 SD</span></div>
+        <div class="kpi-card yellow"><small>MAM Watchlist (Yellow)</small><h2 id="kpi-mam-kids" style="color:#a16207;">—</h2><span style="font-size:0.8rem;color:#475569;">-3.0 ≤ Z-Score &lt; -2.0</span></div>
+        <div class="kpi-card red"><small>SAM Critical (Red)</small><h2 id="kpi-sam-kids" style="color:#dc2626;">—</h2><span style="font-size:0.8rem;color:#475569;">Immediate Catch-Up Therapy</span></div>
+      </div>
 
-  <section id="v-trends" class="view">
-    <div class="card"><h3>Growth &amp; THR delivery</h3><p class="muted">Share of children growing healthily vs. take-home ration coverage (demo series).</p><div class="chart"><canvas id="c-trend"></canvas></div></div>
-    <div class="grid2"><div class="card"><h3>SAM prevalence by zone</h3><div class="chart"><canvas id="c-zone"></canvas></div></div>
-    <div class="card"><h3>Micronutrient adequacy</h3><p class="muted">Standard ICDS vs. millet-fortified meals.</p><div class="chart"><canvas id="c-nut"></canvas></div></div></div>
-  </section>
+      <div class="two-col-grid">
+        <div class="glass-card"><h3>WHO Malnutrition Triage Breakdown</h3><div class="chart-wrap"><canvas id="triageDoughnutChart"></canvas></div></div>
+        <div class="glass-card"><h3>Age-Cohort Distribution (0–6 Years)</h3><div class="chart-wrap"><canvas id="cohortBarChart"></canvas></div></div>
+        <div class="glass-card"><h3>6-Month Growth & THR Delivery Trend</h3><div class="chart-wrap"><canvas id="trendLineChart"></canvas></div></div>
+        <div class="glass-card"><h3>Micronutrient Adequacy: Standard vs. Millet</h3><div class="chart-wrap"><canvas id="nutrientRadarChart"></canvas></div></div>
+      </div>
 
-  <section id="v-assess" class="view">
-    <div class="card"><h3>Assess a child</h3><p class="muted">Live weather for the child's district tailors three regional meals.</p>
-      <form id="assess-form" class="form">
-        <label>Name<input id="a-name" required></label><label>Age (months)<input id="a-age" type="number" min="1" max="72" value="22" required></label>
-        <label>Gender<select id="a-gender"><option>Female</option><option>Male</option></select></label>
-        <label>Height (cm)<input id="a-height" type="number" step="0.1" value="80.5" required></label>
-        <label>Weight (kg)<input id="a-weight" type="number" step="0.1" value="8.2" required></label>
-        <label>City / district<input id="a-city" value="Mysuru" required></label>
-        <label class="wide">Symptoms / notes<input id="a-cond" value="Low appetite, mild anemia"></label>
-        <button class="btn" type="submit">Assess &amp; plan meals</button></form></div>
-    <div id="assess-out"></div>
-  </section>
+      <div class="glass-card top-navy">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h3>📋 Live Anganwadi Child Beneficiary Directory</h3>
+          <div style="display:flex; gap:8px;">
+            <select id="registry-state-filter" onchange="renderRegistryTable()" style="width:auto;"></select>
+            <select id="registry-status-filter" onchange="renderRegistryTable()" style="width:auto;">
+              <option value="All">All WHO Statuses</option>
+              <option value="SAM">SAM (Critical)</option>
+              <option value="MAM">MAM (Moderate)</option>
+              <option value="Normal">Normal (Healthy)</option>
+            </select>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Child Name</th><th>Age / Sex</th><th>District & State</th><th>Vitals</th><th>WHO Status</th><th>Clinical Note</th><th>Actions</th></tr></thead>
+            <tbody id="registry-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <section id="v-recipes" class="view">
-    <div class="card"><div class="row"><h3>Regional recipe bank</h3><div class="row gap">
-      <select id="r-climate"><option value="All">All seasons</option><option>Summer</option><option>Monsoon</option><option>Winter</option></select>
-      <select id="r-goal"><option value="All">All goals</option><option value="SAM">SAM catch-up</option><option>Anemia</option><option>Maintenance</option></select>
-      <select id="r-scale"><option value="1">1 child</option><option value="25">25-child batch</option></select></div></div></div>
-    <div id="recipes" class="grid3"></div>
-  </section>
+    <!-- 2. ALL-INDIA 36 STATES & UTs MAP -->
+    <section id="view-india-map" class="view-section">
+      <div class="glass-card top-navy">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3>🗺️ All-India 36 States & UTs Nutrition Explorer</h3>
+            <p style="font-size:0.86rem; color:#475569;">Select any State/UT or Zone to inspect Anganwadi centers, local crops, and SAM/MAM rates.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="zone-filter" onchange="renderIndiaMap()" style="width:auto;">
+              <option value="All">All Zones (36 States/UTs)</option>
+              <option value="North">North Zone</option>
+              <option value="South">South Zone</option>
+              <option value="East">East Zone</option>
+              <option value="West">West Zone</option>
+              <option value="Central">Central Zone</option>
+              <option value="North-East">North-East Zone</option>
+            </select>
+            <select id="state-picker" onchange="selectedRegionState=this.value; renderIndiaMap();" style="width:auto;"></select>
+          </div>
+        </div>
+        <div class="two-col-grid">
+          <div id="region-detail-box" class="glass-card" style="background:#f8fafc;"></div>
+          <div class="glass-card"><h4>State-Wise Nutrition Comparison (%)</h4><div class="chart-wrap" style="height:260px;"><canvas id="regionalBarChart"></canvas></div></div>
+        </div>
+      </div>
+    </section>
 
-  <section id="v-card" class="view">
-    <div class="card"><div class="row"><h3>Nutritional prescription card</h3><div class="row gap"><select id="p-child"></select><button class="btn" id="pdf-btn">Download PDF</button></div></div><div id="card-prev"></div></div>
-  </section>
+    <!-- 3. CHILD GROWTH ASSESSOR -->
+    <section id="view-assessor" class="view-section">
+      <div class="glass-card top-navy">
+        <h3>🩺 New Child Growth Assessment & Climate-Tailored Diet Engine</h3>
+        <form onsubmit="handleChildAssessment(event)">
+          <div class="form-grid">
+            <div><label>Child Full Name</label><input id="child-name" required placeholder="e.g., Kavya R." /></div>
+            <div><label>Age (Months, 1–72)</label><input id="child-age" type="number" min="1" max="72" value="22" required /></div>
+            <div><label>Gender</label><select id="child-gender"><option>Female</option><option>Male</option></select></div>
+            <div><label>Height / Length (cm)</label><input id="child-height" type="number" step="0.1" value="80.5" required /></div>
+            <div><label>Weight (kg)</label><input id="child-weight" type="number" step="0.1" value="8.2" required /></div>
+            <div><label>City / District (India)</label><input id="child-city" value="Bikaner" required /></div>
+            <div><label>Clinical Observation</label><input id="child-condition" value="Low appetite & mild anemia" /></div>
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top:14px;">⚡ Assess Child & Generate Regional Meal Plan</button>
+        </form>
+      </div>
+      <div id="assessor-results" style="display:none;"></div>
+    </section>
 
-  <section id="v-lab" class="view">
-    <div class="grid2">
-      <div class="card"><h3>Climate-malnutrition radar</h3><p class="muted">14-day outbreak vulnerability for a district.</p>
-        <div class="form one"><label>District<input id="x-city" value="Kalaburagi"></label><label>Block SAM rate %<input id="x-sam" type="number" step="0.5" value="14.5"></label>
-        <label>Water source<select id="x-water"><option value="tap">Tap / handpump</option><option value="open">Open well / pond</option><option value="filtered">RO / boiled</option></select></label>
-        <button class="btn" id="radar-btn">Run scan</button></div><div id="radar-out"></div></div>
-      <div class="card"><h3>Budget simulator</h3><label>Daily meal budget <b id="b-val">₹8.00</b><input id="b-range" type="range" min="6" max="15" step="0.5" value="8"></label>
-        <label class="check"><input type="checkbox" id="b-egg" checked> Egg / milk (+₹2.50)</label><label class="check"><input type="checkbox" id="b-mil" checked> Sprouted millet mix (+₹1.50)</label>
-        <div id="b-out" class="pills"></div><div class="chart sm"><canvas id="c-rec"></canvas></div></div>
-    </div>
-  </section>
-</main>
+    <!-- 4. 14-DAY CLIMATE RADAR & BUDGET SIMULATOR -->
+    <section id="view-ai-lab" class="view-section">
+      <div class="two-col-grid">
+        <div class="glass-card top-navy">
+          <h3>🛰️ 14-Day Climate-Malnutrition Early Warning Radar</h3>
+          <div class="form-grid">
+            <div><label>District / Town</label><input id="radar-city" value="Kalaburagi" /></div>
+            <div><label>Block SAM Rate (%)</label><input id="radar-sam" type="number" step="0.5" value="14.5" /></div>
+            <div><label>Water Source</label><select id="radar-water"><option value="tap">Municipal / Handpump</option><option value="open">Open Well / Pond</option><option value="filtered">RO / Boiled</option></select></div>
+          </div>
+          <button class="btn-navy" onclick="runClimateRadar()" style="margin-top:12px;">🔍 Run 14-Day Scan</button>
+          <div id="radar-output" style="display:none; margin-top:14px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid var(--border);"></div>
+          <div class="chart-wrap" style="height:210px;"><canvas id="radarSeriesChart"></canvas></div>
+        </div>
 
-<!-- Floating chatbot -->
-<button id="chat-fab" aria-label="Open Poshan Sahayak">💬<span>Ask Poshan Sahayak</span></button>
-<div id="chat-win" class="hidden" role="dialog" aria-label="Poshan Sahayak chat">
-  <div class="chat-head"><div><b>Poshan Sahayak</b><small>Child nutrition assistant</small></div><button id="chat-x" aria-label="Close">✕</button></div>
-  <div id="chat-log"></div>
-  <div class="chips"><button>Check Z-score: 16 months, 7.4 kg, 76 cm</button><button>Iron-rich recipe for a toddler in Karnataka</button><button>Which children need urgent SAM care?</button></div>
-  <div class="chat-tools"><label class="tiny">📎 Health card<input type="file" id="card-file" accept=".pdf,.txt" hidden></label><span id="card-badge" class="tiny"></span>
-    <details><summary class="tiny">⚙ Groq key</summary><input id="groq" type="password" placeholder="gsk_… (optional)"></details></div>
-  <form id="chat-form"><input id="chat-in" placeholder="Ask about food, health, growth…" autocomplete="off"><button class="btn">Send</button></form>
-</div>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-</body></html>
+        <div class="glass-card top-navy">
+          <h3>💰 ICDS Rupee-to-Recovery Fortification Simulator</h3>
+          <label>Base Daily Meal Allocation: <strong id="sim-budget-val">₹8.00</strong></label>
+          <input id="sim-budget" type="range" min="6" max="15" step="0.5" value="8" oninput="updateBudgetSimulator()" />
+          <div style="display:flex; gap:16px; margin-top:8px; font-size:0.86rem;">
+            <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="sim-egg" checked onchange="updateBudgetSimulator()" style="width:auto;" /> + Boiled Egg / Milk (+₹2.50)</label>
+            <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="sim-millet" checked onchange="updateBudgetSimulator()" style="width:auto;" /> + Sprouted Millet (+₹1.50)</label>
+          </div>
+          <div id="sim-metrics-grid" class="sim-grid"></div>
+          <div class="chart-wrap" style="height:200px;"><canvas id="recoveryCurveChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. REGIONAL RECIPE BANK -->
+    <section id="view-recipes" class="view-section">
+      <div class="glass-card top-navy">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <h3>🍲 Regional Anganwadi Recipe Bank & Batch Scaler</h3>
+          <div style="display:flex; gap:8px;">
+            <select id="recipe-climate-filter" onchange="renderRecipeBank()" style="width:auto;"><option value="All">All Climates</option><option value="Summer">Summer</option><option value="Monsoon">Monsoon</option><option value="Winter">Winter</option></select>
+            <select id="recipe-goal-filter" onchange="renderRecipeBank()" style="width:auto;"><option value="All">All Goals</option><option value="SAM">SAM Catch-Up</option><option value="Anemia">Anemia</option><option value="Maintenance">Maintenance</option></select>
+            <select id="recipe-scale-select" onchange="renderRecipeBank()" style="width:auto;"><option value="1">1 Child Serving</option><option value="25">25-Child Batch</option></select>
+          </div>
+        </div>
+        <div id="recipe-cards-grid" class="three-col-grid"></div>
+      </div>
+    </section>
+
+    <!-- 6. RX HEALTH CARD PDF -->
+    <section id="view-health-card" class="view-section">
+      <div class="glass-card top-navy">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <h3>🪪 Official Child Nutritional Prescription & Health Card</h3>
+          <div style="display:flex; gap:8px;">
+            <select id="pdf-child-select" onchange="renderHealthCardPreview()" style="width:auto;"></select>
+            <button class="btn-primary" onclick="downloadChildHealthCardPDF()">📥 Download Rx Card (.PDF)</button>
+          </div>
+        </div>
+        <div id="health-card-preview"></div>
+      </div>
+    </section>
+
+    <!-- 7. POSHAN SAHAYAK AI CHATBOT -->
+    <section id="view-chatbot" class="view-section">
+      <div class="glass-card top-navy">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <h3>🤖 Poshan Sahayak — Conversational Pediatric & Nutrition AI</h3>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="file" id="card-upload-input" accept=".pdf,.txt" onchange="handleHealthCardUpload(event)" style="width:auto; font-size:0.8rem;" />
+            <span id="active-card-badge" class="badge-jan" style="display:none;"></span>
+            <input id="groq-api-key" type="password" placeholder="Optional Groq Key (gsk_...)" style="width:170px; font-size:0.8rem;" />
+            <button class="btn-tiny" onclick="saveGroqKey()">Save Key</button>
+          </div>
+        </div>
+        <div id="chat-messages" class="chat-box"></div>
+        <form onsubmit="handleChatSubmit(event)" style="display:flex; gap:8px; margin-top:10px;">
+          <input id="chat-user-input" placeholder="Ask Poshan Sahayak anything..." autocomplete="off" />
+          <button type="submit" class="btn-navy">Send ➤</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let appState = { children: [], recipes: [], staples: {}, zones: {}, geo: {}, trends: null, stats: null };
+    let selectedRegionState = "Karnataka";
+    let charts = {};
+
+    async function loadBackendBootstrap() {
+      const res = await fetch("/api/bootstrap");
+      appState = await res.json();
+
+      document.getElementById("kpi-total-kids").innerText = `${appState.stats.total} Children`;
+      document.getElementById("kpi-states-sub").innerText = `Across ${appState.stats.states} Indian States & UTs`;
+      document.getElementById("kpi-normal-kids").innerText = `${appState.stats.normal} Kids`;
+      document.getElementById("kpi-mam-kids").innerText = `${appState.stats.mam} Kids`;
+      document.getElementById("kpi-sam-kids").innerText = `${appState.stats.sam} Kids`;
+
+      populateStateDropdown();
+      populatePDFChildDropdown();
+      renderAnalyticsCharts();
+      renderRegistryTable();
+      renderIndiaMap();
+      renderRecipeBank();
+      renderHealthCardPreview();
+    }
+
+    function switchView(targetId) {
+      document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.target === targetId));
+      document.getElementById(`view-${targetId}`).classList.add("active");
+      if (targetId === "analytics") renderAnalyticsCharts();
+      if (targetId === "india-map") renderIndiaMap();
+      if (targetId === "ai-lab") updateBudgetSimulator();
+      if (targetId === "recipes") renderRecipeBank();
+      if (targetId === "health-card") renderHealthCardPreview();
+    }
+    document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.target)));
+    function destroyChart(k) { if (charts[k]) charts[k].destroy(); }
+
+    function renderAnalyticsCharts() {
+      if (!appState.stats) return;
+      const s = appState.stats;
+      const t = appState.trends;
+
+      destroyChart("doughnut");
+      charts.doughnut = new Chart(document.getElementById("triageDoughnutChart"), {
+        type: "doughnut",
+        data: { labels: ["Normal", "MAM", "SAM"], datasets: [{ data: [s.normal, s.mam, s.sam], backgroundColor: ["#15803d", "#eab308", "#dc2626"] }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      destroyChart("cohort");
+      const cl = Object.keys(s.cohorts);
+      charts.cohort = new Chart(document.getElementById("cohortBarChart"), {
+        type: "bar",
+        data: {
+          labels: cl,
+          datasets: [
+            { label: "Normal", data: cl.map(k => s.cohorts[k][0]), backgroundColor: "#15803d" },
+            { label: "MAM", data: cl.map(k => s.cohorts[k][1]), backgroundColor: "#eab308" },
+            { label: "SAM", data: cl.map(k => s.cohorts[k][2]), backgroundColor: "#dc2626" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      if (t) {
+        destroyChart("trend");
+        charts.trend = new Chart(document.getElementById("trendLineChart"), {
+          type: "line",
+          data: {
+            labels: t.months,
+            datasets: [
+              { label: "Healthy Growth (%)", data: t.healthy, borderColor: "#15803d", fill: true, backgroundColor: "rgba(21,128,61,0.1)" },
+              { label: "THR Delivery (%)", data: t.thr, borderColor: "#ea580c" }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        destroyChart("radar");
+        charts.radar = new Chart(document.getElementById("nutrientRadarChart"), {
+          type: "radar",
+          data: {
+            labels: t.nutrients.labels,
+            datasets: [
+              { label: "Standard ICDS (%)", data: t.nutrients.standard, borderColor: "#94a3b8" },
+              { label: "PoshanDrishti Millet (%)", data: t.nutrients.millet, borderColor: "#1e3a8a", backgroundColor: "rgba(30,58,138,0.18)" }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100 } } }
+        });
+      }
+    }
+
+    function populateStateDropdown() {
+      const sel = document.getElementById("registry-state-filter");
+      const states = [...new Set(appState.children.map(c => c.state))].sort();
+      sel.innerHTML = `<option value="All">All States (${states.length})</option>` + states.map(st => `<option value="${st}">${st}</option>`).join("");
+    }
+
+    function renderRegistryTable() {
+      const stFilter = document.getElementById("registry-state-filter").value;
+      const statusFilter = document.getElementById("registry-status-filter").value;
+      const filtered = appState.children.filter(c => (stFilter === "All" || c.state === stFilter) && (statusFilter === "All" || c.status === statusFilter));
+      document.getElementById("registry-table-body").innerHTML = filtered.map(c => `
+        <tr>
+          <td><b>${c.name}</b></td>
+          <td>${c.age} mos (${c.gender[0]})</td>
+          <td>${c.city}, <b>${c.state}</b></td>
+          <td>${c.weight} kg / ${c.height} cm</td>
+          <td><span class="status-badge status-${c.status}">${c.status} (${c.zScore})</span></td>
+          <td>${c.condition || "Routine Check"}</td>
+          <td><button class="btn-tiny" onclick="openChildPDF(${c.id})">🪪 Rx</button> <button class="btn-tiny" onclick="deleteChildRecord(${c.id})">🗑️</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function openChildPDF(id) {
+      const idx = appState.children.findIndex(c => c.id === id);
+      if (idx >= 0) { document.getElementById("pdf-child-select").value = idx; switchView("health-card"); }
+    }
+
+    async function deleteChildRecord(id) {
+      await fetch(`/api/children/${id}`, { method: "DELETE" });
+      await loadBackendBootstrap();
+    }
+
+    function renderIndiaMap() {
+      const zone = document.getElementById("zone-filter").value;
+      const allStates = Object.keys(appState.geo || {}).sort();
+      const filtered = zone === "All" ? allStates : allStates.filter(st => appState.zones[st] === zone);
+      const picker = document.getElementById("state-picker");
+      picker.innerHTML = filtered.map(st => `<option value="${st}" ${st === selectedRegionState ? "selected" : ""}>${st}</option>`).join("");
+      if (!filtered.includes(selectedRegionState) && filtered.length) selectedRegionState = filtered[0];
+
+      const g = appState.geo[selectedRegionState] || { awcs: 0, thr: 0, normal: 0, mam: 0, sam: 0, scheme: "ICDS Poshan" };
+      const staples = appState.staples[selectedRegionState] || "Rice, Wheat & Pulses";
+      document.getElementById("region-detail-box").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="color:#1e3a8a;">🇮🇳 ${selectedRegionState}</h3><span class="badge-jan">${appState.zones[selectedRegionState] || "India"} Zone</span></div>
+        <p style="font-size:0.85rem; color:#475569; margin:6px 0;">Anganwadi Centers: <b>${g.awcs.toLocaleString()}</b> • THR Coverage: <b>${g.thr}%</b></p>
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:9px; border-radius:8px; font-size:0.85rem;">🌾 <b>Staples:</b> ${staples}<br>🏛️ <b>Scheme:</b> ${g.scheme}</div>
+        <div class="stat-trio">
+          <div class="stat-box green"><strong>${g.normal}%</strong><br><small>NORMAL</small></div>
+          <div class="stat-box yellow"><strong>${g.mam}%</strong><br><small>MAM</small></div>
+          <div class="stat-box red"><strong>${g.sam}%</strong><br><small>SAM</small></div>
+        </div>
+      `;
+
+      const slice = filtered.slice(0, 12);
+      destroyChart("regionalBar");
+      charts.regionalBar = new Chart(document.getElementById("regionalBarChart"), {
+        type: "bar",
+        data: {
+          labels: slice,
+          datasets: [
+            { label: "Normal (%)", data: slice.map(st => appState.geo[st].normal), backgroundColor: "#15803d" },
+            { label: "MAM (%)", data: slice.map(st => appState.geo[st].mam), backgroundColor: "#eab308" },
+            { label: "SAM (%)", data: slice.map(st => appState.geo[st].sam), backgroundColor: "#dc2626" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, max: 100 } } }
+      });
+    }
+
+    async function handleChildAssessment(e) {
+      e.preventDefault();
+      const resDiv = document.getElementById("assessor-results");
+      resDiv.style.display = "block";
+      resDiv.innerHTML = `<div class="glass-card">⏳ Fetching live Open-Meteo weather & optimizing regional meals...</div>`;
+      const res = await fetch("/api/assess", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("child-name").value,
+          age: document.getElementById("child-age").value,
+          gender: document.getElementById("child-gender").value,
+          height: document.getElementById("child-height").value,
+          weight: document.getElementById("child-weight").value,
+          city: document.getElementById("child-city").value,
+          condition: document.getElementById("child-condition").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { resDiv.innerHTML = `<div class="glass-card">❌ ${data.error}</div>`; return; }
+      await loadBackendBootstrap();
+      const { record, weather, triage, plan } = data;
+      resDiv.innerHTML = `
+        <div class="glass-card top-navy">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div><h3>✅ Assessed & Saved: ${record.name}</h3><p style="font-size:0.88rem;color:#475569;">📍 ${weather.city}, ${weather.state} • Live Temp: <b>${weather.temp}°C</b> (${weather.climateLabel})</p></div>
+            <div><span class="status-badge status-${triage.status}">${triage.status} (Z: ${triage.zScore})</span> <button class="btn-primary" onclick="openChildPDF(${record.id})">🪪 Open Rx Card</button></div>
+          </div>
+          <div style="background:#fff7ed; border-left:4px solid #ea580c; padding:10px; border-radius:8px; margin:12px 0;">${plan.boosterNote}</div>
+          <div class="three-col-grid">
+            ${plan.meals.map((m, i) => `
+              <div class="recipe-card">
+                <span class="badge-jan">Rx ${i + 1} • ${m.mealType}</span>
+                <h4 style="margin-top:6px;color:#1e3a8a;">${m.name}</h4>
+                <div class="recipe-meta"><span class="tag">💰 ₹${m.cost.toFixed(2)}</span><span class="tag">🔥 ${m.kcal} kcal</span><span class="tag">💪 ${m.protein}g</span></div>
+                <div class="recipe-drawer"><ul>${m.ingredients.map(x => `<li><b>${x.qty}${x.unit}</b> ${x.item}</li>`).join("")}</ul></div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    async function runClimateRadar() {
+      const outBox = document.getElementById("radar-output");
+      outBox.style.display = "block";
+      outBox.innerHTML = "⏳ Scanning 14-day Open-Meteo window...";
+      const res = await fetch("/api/radar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ city: document.getElementById("radar-city").value, samRate: document.getElementById("radar-sam").value, water: document.getElementById("radar-water").value })
+      });
+      const data = await res.json();
+      if (!res.ok) { outBox.innerHTML = `❌ ${data.error}`; return; }
+      outBox.innerHTML = `<b>14-Day Vulnerability Index: ${data.riskScore}/100</b> <span class="status-badge status-${data.badge}">${data.level}</span><p style="margin-top:6px;font-size:0.86rem;">📍 ${data.weather.city}, ${data.weather.state} (${data.weather.temp}°C)<br>${data.directive}</p>`;
+      if (data.series) {
+        destroyChart("radarSeries");
+        charts.radarSeries = new Chart(document.getElementById("radarSeriesChart"), {
+          type: "line",
+          data: {
+            labels: data.series.dates,
+            datasets: [
+              { label: "Max Temp (°C)", data: data.series.tmax, borderColor: "#ea580c" },
+              { label: "Rainfall (mm)", data: data.series.rain, borderColor: "#1e3a8a" }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+    }
+
+    function updateBudgetSimulator() {
+      const base = parseFloat(document.getElementById("sim-budget").value);
+      document.getElementById("sim-budget-val").innerText = `₹${base.toFixed(2)}`;
+      const egg = document.getElementById("sim-egg").checked;
+      const millet = document.getElementById("sim-millet").checked;
+      const cost = base + (egg ? 2.5 : 0) + (millet ? 1.5 : 0);
+      const protein = (base * 1.45 + (egg ? 6.5 : 0) + (millet ? 4.8 : 0)).toFixed(1);
+      const kcal = Math.round(base * 42 + (egg ? 85 : 0) + (millet ? 110 : 0));
+      const weeks = Math.max(4, (18 - protein * 0.32 - kcal * 0.008).toFixed(1));
+      document.getElementById("sim-metrics-grid").innerHTML = `
+        <div class="sim-pill"><small>Cost/Day</small><strong>₹${cost.toFixed(2)}</strong></div>
+        <div class="sim-pill"><small>Protein</small><strong>${protein} g</strong></div>
+        <div class="sim-pill"><small>Energy</small><strong>${kcal} kcal</strong></div>
+        <div class="sim-pill"><small>SAM Recovery</small><strong>${weeks} Wks</strong></div>
+      `;
+      const lbls = Array.from({ length: 13 }, (_, i) => `Wk ${i}`);
+      const rate = Math.min(0.28, protein / 110);
+      destroyChart("recovery");
+      charts.recovery = new Chart(document.getElementById("recoveryCurveChart"), {
+        type: "line",
+        data: {
+          labels: lbls,
+          datasets: [
+            { label: "Static Meal", data: lbls.map((_, w) => Number((-3.2 + w * 0.09).toFixed(2))), borderColor: "#94a3b8" },
+            { label: "Fortified Plan", data: lbls.map((_, w) => Number(Math.min(0.2, -3.2 + w * rate).toFixed(2))), borderColor: "#15803d" }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderRecipeBank() {
+      const climate = document.getElementById("recipe-climate-filter").value;
+      const goal = document.getElementById("recipe-goal-filter").value;
+      const scale = parseInt(document.getElementById("recipe-scale-select").value);
+      const filtered = appState.recipes.filter(r => (climate === "All" || r.climate === climate) && (goal === "All" || r.goal === goal));
+      document.getElementById("recipe-cards-grid").innerHTML = filtered.map(r => `
+        <div class="recipe-card">
+          <span class="tag">${r.region}</span>
+          <h4 style="margin-top:8px;color:#1e3a8a;">${r.name}</h4>
+          <div class="recipe-meta"><span class="tag">💰 ₹${(r.cost * scale).toFixed(2)}</span><span class="tag">🔥 ${r.kcal} kcal</span><span class="tag">💪 ${r.protein}g</span></div>
+          <div class="recipe-drawer"><ul>${r.ingredients.map(i => `<li><b>${i.qty * scale}${i.unit}</b> ${i.item}</li>`).join("")}</ul><ol>${r.steps.map(s => `<li>${s}</li>`).join("")}</ol></div>
+        </div>
+      `).join("");
+    }
+
+    function populatePDFChildDropdown() {
+      document.getElementById("pdf-child-select").innerHTML = appState.children.map((c, idx) => `<option value="${idx}">${c.name} (${c.age}m • ${c.status} • ${c.city}, ${c.state})</option>`).join("");
+    }
+
+    function renderHealthCardPreview() {
+      const child = appState.children[document.getElementById("pdf-child-select").value || 0] || appState.children[0];
+      if (!child) return;
+      const staples = appState.staples[child.state] || "Local Millets, Pulses & Greens";
+      document.getElementById("health-card-preview").innerHTML = `
+        <div style="border:2px solid #1e3a8a; border-radius:12px; padding:16px; background:#fff;">
+          <h3 style="color:#1e3a8a;">🇮🇳 POSHANDRISHTI — NUTRITIONAL PRESCRIPTION (#PD-${child.id})</h3>
+          <p style="margin-top:8px;"><b>Child Name:</b> ${child.name} (${child.age} Mos, ${child.gender}) | <b>Location:</b> ${child.city}, ${child.state}</p>
+          <p><b>Vitals:</b> ${child.weight} kg / ${child.height} cm | <b>WHO Status:</b> ${child.status} (Z-Score: ${child.zScore})</p>
+          <p><b>Clinical Note:</b> ${child.condition} | <b>Regional Staples:</b> ${staples}</p>
+        </div>
+      `;
+    }
+
+    function downloadChildHealthCardPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const child = appState.children[document.getElementById("pdf-child-select").value || 0] || appState.children[0];
+      doc.setFontSize(14);
+      doc.text("POSHANDRISHTI - CHILD NUTRITIONAL PRESCRIPTION CARD", 14, 20);
+      doc.setFontSize(11);
+      doc.text(`Child Name: ${child.name} (${child.age} Mos, ${child.gender})`, 14, 32);
+      doc.text(`Location: ${child.city}, ${child.state}`, 14, 40);
+      doc.text(`Vitals: ${child.weight} kg | ${child.height} cm | WHO Status: ${child.status} (Z-Score: ${child.zScore})`, 14, 48);
+      doc.text(`Clinical Observation: ${child.condition}`, 14, 56);
+      doc.save(`PoshanDrishti_Rx_${child.name.replace(/\s+/g, "_")}.pdf`);
+    }
+
+    let uploadedCardProfile = null;
+    let conversationHistory = [];
+    function appendMessage(sender, text) {
+      const box = document.getElementById("chat-messages");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      conversationHistory.push({ role: sender === "user" ? "user" : "assistant", content: text });
+    }
+    function saveGroqKey() {
+      const k = document.getElementById("groq-api-key").value.trim();
+      if (k) { localStorage.setItem("poshandrishti_groq_key", k); appendMessage("bot", "Groq API key saved!"); }
+    }
+    async function handleHealthCardUpload(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append("file", f);
+      const res = await fetch("/api/parse-card", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok) {
+        uploadedCardProfile = data.profile;
+        const b = document.getElementById("active-card-badge");
+        b.style.display = "inline-block";
+        b.textContent = `🪪 Active: ${uploadedCardProfile.name}`;
+        appendMessage("bot", `Loaded ${uploadedCardProfile.name}'s card (${uploadedCardProfile.status}, Z=${uploadedCardProfile.zScore}).`);
+      }
+    }
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById("chat-user-input");
+      const msg = inp.value.trim();
+      if (!msg) return;
+      appendMessage("user", msg);
+      inp.value = "";
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg, history: conversationHistory.slice(-10), cardProfile: uploadedCardProfile, apiKey: localStorage.getItem("poshandrishti_groq_key") })
+      });
+      const data = await res.json();
+      appendMessage("bot", data.reply);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadBackendBootstrap();
+      appendMessage("bot", "Namaste! I'm Poshan Sahayak. Ask me anything about child growth, Z-scores, or regional ICDS recipes!");
+    });
+  </script>
+</body>
+</html>
