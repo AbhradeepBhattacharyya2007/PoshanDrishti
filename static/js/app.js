@@ -1,518 +1,196 @@
-let appState = {
-  children: [],
-  recipes: [],
-  stateStaples: {},
-  stats: null
+Chart.defaults.font.family = "Inter, sans-serif"; Chart.defaults.color = "#64748b";
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const api = async (url, opts) => {
+  try { const r = await fetch(url, opts); const d = await r.json(); return { ok: r.ok, d }; }
+  catch (e) { return { ok: false, d: { error: "Network error. Is the server running?" } }; }
+};
+const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const S = { children: [], recipes: [], staples: {}, zones: {}, geo: {}, stats: null };
+const charts = {};
+const mk = (key, id, cfg) => { charts[key]?.destroy(); charts[key] = new Chart($(id), cfg); };
+const COL = { Normal: "#15803d", MAM: "#eab308", SAM: "#dc2626" };
+
+/* ---------- navigation ---------- */
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => show(b.dataset.v));
+function show(v) {
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  if (v === "map") { drawMap(); setTimeout(() => map.invalidateSize(), 50); }
+  if (v === "card") cardPreview();
+  if (v === "trends") trends();
+  if (v === "lab") budget();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- bootstrap + dashboard ---------- */
+async function load() {
+  const { ok, d } = await api("/api/bootstrap");
+  if (!ok) return;
+  Object.assign(S, { trends: d.trends, children: d.children, recipes: d.recipes, staples: d.staples, zones: d.zones, geo: d.geo, stats: d.stats });
+  const s = S.stats;
+  $("kpis").innerHTML = [["Enrolled children", s.total, "#1e3a8a", `${s.states} states & UTs`], ["Healthy growth", s.normal, "#15803d", "Z ≥ -2 SD"],
+    ["MAM watchlist", s.mam, "#a16207", "-3 ≤ Z < -2"], ["SAM critical", s.sam, "#dc2626", "Needs immediate care"]]
+    .map(k => `<div class="kpi" style="--c:${k[2]}"><small>${k[0]}</small><h2>${k[1]}</h2><span class="muted">${k[3]}</span></div>`).join("");
+  mk("d", "c-doughnut", { type: "doughnut", data: { labels: ["Normal", "MAM", "SAM"], datasets: [{ data: [s.normal, s.mam, s.sam], backgroundColor: Object.values(COL), borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: "65%" } });
+  const ck = Object.keys(s.cohorts);
+  mk("c", "c-cohort", { type: "bar", data: { labels: ck, datasets: ["Normal", "MAM", "SAM"].map((n, i) => ({ label: n, data: ck.map(k => s.cohorts[k][i]), backgroundColor: COL[n], borderRadius: 6 })) },
+    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } } } });
+  const sts = [...new Set(S.children.map(c => c.state))].sort(), cur = $("f-state").value || "All";
+  $("f-state").innerHTML = `<option value="All">All states</option>` + sts.map(x => `<option>${esc(x)}</option>`).join("");
+  $("f-state").value = sts.includes(cur) ? cur : "All";
+  $("p-child").innerHTML = S.children.map((c, i) => `<option value="${i}">${esc(c.name)} · ${c.age}m · ${c.status}</option>`).join("");
+  table(); recipes(); cardPreview();
+}
+function table() {
+  const st = $("f-state").value, sf = $("f-status").value;
+  $("tbody").innerHTML = S.children.filter(c => (st === "All" || c.state === st) && (sf === "All" || c.status === sf)).map(c => `
+    <tr><td><b>${esc(c.name)}</b></td><td>${c.age}m · ${esc(c.gender?.[0])}</td><td>${esc(c.city)}, ${esc(c.state)}</td><td>${c.weight} kg / ${c.height} cm</td>
+    <td><span class="badge ${c.status}">${c.status} (${c.zScore})</span></td><td>${esc(c.condition)}</td>
+    <td><button class="btn-s" data-card="${c.id}">Card</button> <button class="btn-s" data-del="${c.id}">Delete</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">No children match.</td></tr>`;
+}
+$("f-state").onchange = $("f-status").onchange = table;
+$("tbody").onclick = async e => {
+  const t = e.target;
+  if (t.dataset.card) { $("p-child").value = S.children.findIndex(c => c.id == t.dataset.card); show("card"); }
+  if (t.dataset.del && confirm("Delete this child record?")) { await api("/api/children/" + t.dataset.del, { method: "DELETE" }); load(); }
 };
 
-let selectedRegionState = "Karnataka";
-let charts = {};
-
-// Load initial multi-state records & statistics from Python Flask backend
-async function loadBackendBootstrap() {
-  const res = await fetch("/api/bootstrap");
-  const data = await res.json();
-  appState = data;
-
-  // Update Home KPIs
-  document.getElementById("kpi-total-kids").innerText = `${data.stats.total} Children`;
-  document.getElementById("kpi-states-sub").innerText = `Across ${data.stats.statesCovered} Indian States & UTs`;
-  document.getElementById("kpi-normal-kids").innerText = `${data.stats.normal} Kids`;
-  document.getElementById("kpi-mam-kids").innerText = `${data.stats.mam} Kids`;
-  document.getElementById("kpi-sam-kids").innerText = `${data.stats.sam} Kids`;
-
-  populateStateDropdown();
-  populatePDFChildDropdown();
-  renderAnalyticsCharts();
-  renderRegistryTable();
-  renderIndiaMap();
-  renderRecipeBank();
-}
-
-function switchView(targetId) {
-  document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.target === targetId);
-  });
-  document.getElementById(`view-${targetId}`).classList.add("active");
-
-  if (targetId === "analytics") renderAnalyticsCharts();
-  if (targetId === "india-map") renderIndiaMap();
-  if (targetId === "ai-lab") updateBudgetSimulator();
-  if (targetId === "recipes") renderRecipeBank();
-  if (targetId === "health-card") renderHealthCardPreview();
-}
-
-document.querySelectorAll(".nav-btn").forEach(btn => {
-  btn.addEventListener("click", () => switchView(btn.dataset.target));
-});
-
-// =========================================================
-// ANALYTICS CHARTS & REGISTRY TABLE
-// =========================================================
-function destroyChart(key) {
-  if (charts[key]) charts[key].destroy();
-}
-
-function renderAnalyticsCharts() {
-  if (!appState.stats) return;
-  const s = appState.stats;
-
-  // 1. Doughnut Chart: Triage Distribution
-  destroyChart("doughnut");
-  charts.doughnut = new Chart(document.getElementById("triageDoughnutChart"), {
-    type: "doughnut",
-    data: {
-      labels: ["Normal Growth (Green)", "MAM Watchlist (Yellow)", "SAM Critical (Red)"],
-      datasets: [{
-        data: [s.normal, s.mam, s.sam],
-        backgroundColor: ["#15803d", "#eab308", "#dc2626"],
-        borderWidth: 2
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
-
-  // 2. Grouped Bar Chart: Age Cohorts
-  destroyChart("cohort");
-  const cohortLabels = Object.keys(s.cohorts);
-  charts.cohort = new Chart(document.getElementById("cohortBarChart"), {
-    type: "bar",
-    data: {
-      labels: cohortLabels,
-      datasets: [
-        { label: "Normal", data: cohortLabels.map(k => s.cohorts[k][0]), backgroundColor: "#15803d" },
-        { label: "MAM", data: cohortLabels.map(k => s.cohorts[k][1]), backgroundColor: "#eab308" },
-        { label: "SAM", data: cohortLabels.map(k => s.cohorts[k][2]), backgroundColor: "#dc2626" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false }
-  });
-
-  // 3. Multi-Line Trend Chart: 6-Month Trajectory
-  destroyChart("trend");
-  charts.trend = new Chart(document.getElementById("trendLineChart"), {
-    type: "line",
-    data: {
-      labels: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
-      datasets: [
-        { label: "Healthy Growth (%)", data: [76.2, 78.0, 79.8, 81.5, 83.4, 85.1], borderColor: "#15803d", backgroundColor: "rgba(21,128,61,0.1)", fill: true, tension: 0.35 },
-        { label: "THR Delivery (%)", data: [85.0, 87.5, 89.2, 91.4, 93.0, 94.8], borderColor: "#ea580c", tension: 0.35 }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 70, max: 100 } } }
-  });
-
-  // 4. Radar Chart: Micronutrient Adequacy
-  destroyChart("radar");
-  charts.radar = new Chart(document.getElementById("nutrientRadarChart"), {
-    type: "radar",
-    data: {
-      labels: ["Energy (kcal)", "Protein (g)", "Iron (mg)", "Vitamin A", "Calcium", "Zinc"],
-      datasets: [
-        { label: "Standard ICDS Meal (%)", data: [78, 74, 62, 70, 72, 65], borderColor: "#94a3b8", backgroundColor: "rgba(148,163,184,0.15)" },
-        { label: "PoshanDrishti Millet-Fortified (%)", data: [96, 94, 91, 89, 95, 88], borderColor: "#1e3a8a", backgroundColor: "rgba(30,58,138,0.18)" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100 } } }
-  });
-}
-
-function populateStateDropdown() {
-  const sel = document.getElementById("registry-state-filter");
-  const states = [...new Set(appState.children.map(c => c.state))].sort();
-  sel.innerHTML = `<option value="All">All States & UTs (${states.length})</option>` +
-    states.map(st => `<option value="${st}">${st}</option>`).join("");
-}
-
-function renderRegistryTable() {
-  const stFilter = document.getElementById("registry-state-filter").value;
-  const statusFilter = document.getElementById("registry-status-filter").value;
-  const tbody = document.getElementById("registry-table-body");
-
-  const filtered = appState.children.filter(c =>
-    (stFilter === "All" || c.state === stFilter) &&
-    (statusFilter === "All" || c.status === statusFilter)
-  );
-
-  tbody.innerHTML = filtered.map(c => `
-    <tr>
-      <td><b>${c.name}</b></td>
-      <td>${c.age} mos (${c.gender[0]})</td>
-      <td>${c.city}, <b>${c.state}</b></td>
-      <td>${c.weight} kg / ${c.height} cm</td>
-      <td><span class="status-badge status-${c.status}">${c.status} (${c.zScore})</span></td>
-      <td>${c.condition || "Routine Check"}</td>
-      <td style="white-space:nowrap;">
-        <button class="btn-tiny" onclick="openChildPDF(${c.id})">🪪 PDF</button>
-        <button class="btn-tiny" onclick="deleteChildRecord(${c.id})" title="Remove">🗑️</button>
-      </td>
-    </tr>
-  `).join("");
-}
-
-function openChildPDF(childId) {
-  const idx = appState.children.findIndex(c => c.id === childId);
-  if (idx >= 0) {
-    document.getElementById("pdf-child-select").value = idx;
-    switchView("health-card");
+/* ---------- Leaflet map ---------- */
+let map, layer;
+function drawMap() {
+  if (!map) {
+    map = L.map("map", { scrollWheelZoom: false }).setView([22.5, 79], 4.6);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { attribution: "© OpenStreetMap, © CARTO", maxZoom: 9 }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    $("m-jump").innerHTML = Object.keys(S.geo).sort().map(n => `<option>${esc(n)}</option>`).join("");
+    $("m-jump").onchange = e => { const g = S.geo[e.target.value]; detail(e.target.value); map.flyTo([g.lat, g.lon], 6.5); };
+    $("m-metric").onchange = drawMap;
   }
-}
-
-async function deleteChildRecord(childId) {
-  await fetch(`/api/children/${childId}`, { method: "DELETE" });
-  await loadBackendBootstrap();
-}
-
-// =========================================================
-// INTERACTIVE INDIA REGIONAL MAP
-// =========================================================
-function renderIndiaMap() {
-  const zone = document.getElementById("zone-filter").value;
-  const metric = document.getElementById("map-metric-select").value;
-  const layer = document.getElementById("map-nodes-layer");
-  layer.innerHTML = "";
-
-  const filtered = zone === "All" ? INDIA_REGIONS : INDIA_REGIONS.filter(r => r.zone === zone);
-
-  filtered.forEach(reg => {
-    let color = "#15803d";
-    if (metric === "normal") color = reg.normal >= 84 ? "#15803d" : reg.normal >= 80 ? "#ea580c" : "#dc2626";
-    else if (metric === "sam") color = reg.sam <= 2.8 ? "#15803d" : reg.sam <= 4.2 ? "#ea580c" : "#dc2626";
-    else color = reg.thr >= 94 ? "#15803d" : reg.thr >= 90 ? "#ea580c" : "#dc2626";
-
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.setAttribute("class", "state-node");
-    g.onclick = () => selectRegionDetails(reg.state);
-
-    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    circle.setAttribute("cx", reg.x);
-    circle.setAttribute("cy", reg.y);
-    circle.setAttribute("r", reg.state === selectedRegionState ? 15 : 11);
-    circle.setAttribute("fill", color);
-    circle.setAttribute("stroke", reg.state === selectedRegionState ? "#facc15" : "#ffffff");
-    circle.setAttribute("stroke-width", reg.state === selectedRegionState ? "3.5" : "2");
-
-    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    label.setAttribute("x", reg.x + 13);
-    label.setAttribute("y", reg.y + 4);
-    label.setAttribute("class", "state-label");
-    label.textContent = reg.state;
-
-    g.appendChild(circle);
-    g.appendChild(label);
-    layer.appendChild(g);
+  layer.clearLayers();
+  const m = $("m-metric").value, good = m !== "sam";
+  const colour = v => { const t = m === "sam" ? [2.8, 4.2] : m === "normal" ? [80, 84] : [90, 94];
+    const ok = good ? v >= t[1] : v <= t[0], mid = good ? v >= t[0] : v <= t[1]; return ok ? "#16a34a" : mid ? "#f97316" : "#dc2626"; };
+  Object.entries(S.geo).forEach(([name, g]) => {
+    L.circleMarker([g.lat, g.lon], { radius: 10 + Math.sqrt(g.awcs) / 24, color: "#fff", weight: 2, fillColor: colour(g[m]), fillOpacity: .85 })
+      .bindTooltip(`${name}: ${g[m]}%`).on("click", () => { detail(name); $("m-jump").value = name; }).addTo(layer);
   });
-
-  if (!filtered.some(r => r.state === selectedRegionState) && filtered.length) {
-    selectedRegionState = filtered[0].state;
-  }
-  selectRegionDetails(selectedRegionState);
-
-  destroyChart("regionalBar");
-  charts.regionalBar = new Chart(document.getElementById("regionalBarChart"), {
-    type: "bar",
-    data: {
-      labels: filtered.map(r => r.state),
-      datasets: [
-        { label: "Normal (%)", data: filtered.map(r => r.normal), backgroundColor: "#15803d" },
-        { label: "MAM (%)", data: filtered.map(r => r.mam), backgroundColor: "#eab308" },
-        { label: "SAM (%)", data: filtered.map(r => r.sam), backgroundColor: "#dc2626" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, max: 100 } } }
-  });
+  detail($("detail").dataset.s || "Karnataka");
+}
+function detail(n) {
+  const g = S.geo[n]; if (!g) return; $("detail").dataset.s = n;
+  $("detail").innerHTML = `<h3>${esc(n)}</h3><p class="muted">${esc(S.zones[n] || "")} zone · ${g.awcs.toLocaleString()} Anganwadi centres · THR ${g.thr}%</p>
+  <div class="trio"><div style="background:#dcfce7;color:#166534">${g.normal}%<small>NORMAL</small></div><div style="background:#fef9c3;color:#854d0e">${g.mam}%<small>MAM</small></div><div style="background:#fee2e2;color:#991b1b">${g.sam}%<small>SAM</small></div></div>
+  <p><b>🌾 Staples:</b> ${esc(S.staples[n] || "Rice, wheat, pulses")}</p><p style="margin-top:10px"><b>🏛 Scheme:</b> ${esc(g.scheme)}</p>`;
 }
 
-function selectRegionDetails(stateName) {
-  selectedRegionState = stateName;
-  const reg = INDIA_REGIONS.find(r => r.state === stateName) || INDIA_REGIONS[0];
-  const staples = appState.stateStaples[stateName] || "Rice, Wheat & Pulses";
-  const regKids = appState.children.filter(c => c.state === stateName);
+/* ---------- assess ---------- */
+const LABELS = ["Hot cooked meal", "Take-home ration", "Hydration / thermal feed"];
+const mealCard = (m, l) => `<div class="rc">${l ? `<span class="tag">${l}</span>` : `<span class="tag">${esc(m.region)}</span>`}<h4>${esc(m.name)}</h4>
+  <div class="meta"><span class="tag">₹${m.cost.toFixed(2)}</span><span class="tag">${m.kcal} kcal</span><span class="tag">${m.protein} g protein</span></div>
+  <details><summary>Ingredients &amp; method</summary><ul>${m.ingredients.map(i => `<li><b>${i.qty}${i.unit}</b> ${esc(i.item)}</li>`).join("")}</ul><ol>${m.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></details></div>`;
+$("assess-form").onsubmit = async e => {
+  e.preventDefault(); const out = $("assess-out"); out.innerHTML = `<div class="card muted">Fetching live weather and building the plan…</div>`;
+  const { ok, d } = await post("/api/assess", { name: $("a-name").value, age: $("a-age").value, gender: $("a-gender").value, height: $("a-height").value, weight: $("a-weight").value, city: $("a-city").value, condition: $("a-cond").value });
+  if (!ok) { out.innerHTML = `<div class="card" style="color:#991b1b">${esc(d.error)}</div>`; return; }
+  await load();
+  out.innerHTML = `<div class="card"><div class="row"><div><h3>${esc(d.record.name)} saved</h3><p class="muted">${esc(d.weather.city)}, ${esc(d.weather.state)} · ${d.weather.temp}°C · ${esc(d.weather.climateLabel)}</p></div>
+    <span class="badge ${d.triage.status}">${d.triage.status} · Z ${d.triage.zScore}</span></div><div class="note">${esc(d.plan.boosterNote)}</div>
+    <div class="grid3">${d.plan.meals.map((m, i) => mealCard(m, LABELS[i])).join("")}</div></div>`;
+};
 
-  document.getElementById("region-detail-box").innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="color:#1e3a8a; font-size:1.35rem;">🇮🇳 ${reg.state}</h3>
-      <span class="badge-jan">${reg.zone} Zone</span>
-    </div>
-    <p style="font-size:0.86rem; color:#475569; margin:6px 0 12px;">
-      Anganwadi Centers: <b>${reg.awcs.toLocaleString()}</b> • Registry Cases: <b>${regKids.length} Children</b>
-    </p>
-    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:10px 12px; border-radius:10px; font-size:0.88rem;">
-      <div>🌾 <b>Local Staples:</b> ${staples}</div>
-      <div style="margin-top:4px;">🏛️ <b>State Child Scheme:</b> ${reg.scheme}</div>
-    </div>
-    <div class="stat-trio">
-      <div class="stat-box green"><strong>${reg.normal}%</strong><br><small>NORMAL</small></div>
-      <div class="stat-box yellow"><strong>${reg.mam}%</strong><br><small>MAM</small></div>
-      <div class="stat-box red"><strong>${reg.sam}%</strong><br><small>SAM</small></div>
-    </div>
-    <p style="font-size:0.86rem; font-weight:700; color:#1e3a8a;">
-      📦 Take-Home Ration (THR) Coverage: ${reg.thr}%
-    </p>
-  `;
+/* ---------- recipes ---------- */
+function recipes() {
+  const c = $("r-climate").value, g = $("r-goal").value, k = +$("r-scale").value;
+  $("recipes").innerHTML = S.recipes.filter(r => (c === "All" || r.climate === c) && (g === "All" || r.goal === g))
+    .map(r => mealCard({ ...r, cost: r.cost * k, ingredients: r.ingredients.map(i => ({ ...i, qty: i.qty * k })) })).join("");
 }
+["r-climate", "r-goal", "r-scale"].forEach(i => $(i).onchange = recipes);
 
-// =========================================================
-// CHILD GROWTH ASSESSOR (CALLS PYTHON FLASK /api/assess)
-// =========================================================
-async function handleChildAssessment(e) {
-  e.preventDefault();
-  const payload = {
-    name: document.getElementById("child-name").value,
-    age: document.getElementById("child-age").value,
-    gender: document.getElementById("child-gender").value,
-    height: document.getElementById("child-height").value,
-    weight: document.getElementById("child-weight").value,
-    city: document.getElementById("child-city").value,
-    condition: document.getElementById("child-condition").value
-  };
-
-  const resDiv = document.getElementById("assessor-results");
-  resDiv.style.display = "block";
-  resDiv.innerHTML = `<div class="glass-card">⏳ Python backend is fetching live Open-Meteo weather & calculating WHO Z-scores...</div>`;
-
-  const res = await fetch("/api/assess", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    resDiv.innerHTML = `<div class="glass-card">❌ ${data.error}</div>`;
-    return;
-  }
-
-  // Refresh global registry & charts
-  await loadBackendBootstrap();
-
-  const { record, weather, triage, plan } = data;
-  const labels = ["Option 1: Hot Cooked Meal", "Option 2: Take-Home Ration (THR)", "Option 3: Climate Hydration / Thermal Feed"];
-  const mealCards = plan.meals.map((m, idx) => `
-    <div class="recipe-card">
-      <span class="badge-jan">${labels[idx]}</span>
-      <h4 style="margin-top:8px; color:#1e3a8a;">${m.name}</h4>
-      <div class="recipe-meta">
-        <span class="tag">💰 ₹${m.cost.toFixed(2)}</span>
-        <span class="tag">🔥 ${m.kcal} kcal</span>
-        <span class="tag">💪 ${m.protein}g Protein</span>
-      </div>
-      <details class="recipe-drawer">
-        <summary>📖 View Recipe & Ingredients</summary>
-        <ul>${m.ingredients.map(i => `<li><b>${i.qty} ${i.unit}</b> ${i.item}</li>`).join("")}</ul>
-        <ol>${m.steps.map(s => `<li>${s}</li>`).join("")}</ol>
-      </details>
-    </div>
-  `).join("");
-
-  resDiv.innerHTML = `
-    <div class="glass-card top-navy">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
-        <div>
-          <h3>✅ Saved & Assessed: ${record.name} (${record.age}m, ${record.gender})</h3>
-          <p style="font-size:0.9rem; color:#475569;">
-            📍 <b>${weather.city}, ${weather.state}</b> (${weather.lat}°N, ${weather.lon}°E) • Live Temp: <b>${weather.temp}°C</b> (${weather.climateLabel})
-          </p>
-        </div>
-        <span class="status-badge status-${triage.status}">WHO Status: ${triage.status} (Z-Score: ${triage.zScore})</span>
-      </div>
-      <div style="background:#fff7ed; border-left:4px solid #ea580c; padding:10px 14px; border-radius:8px; margin:1rem 0; font-size:0.9rem;">
-        🌾 <b>Regional Agricultural Staples (${weather.state}):</b> ${weather.staples}<br>
-        🩺 <b>Clinical Protocol:</b> ${plan.boosterNote}
-      </div>
-      <div class="three-col-grid">${mealCards}</div>
-    </div>
-  `;
+/* ---------- health card ---------- */
+function rxFor(c) {
+  const z = S.zones[c.state] || "All", cond = (c.condition || "").toLowerCase();
+  const sc = r => (r.zones.includes(z) ? 10 : r.zones.includes("All") ? 4 : 0) + (c.status !== "Normal" && r.goal === "SAM" ? 7 : 0) + (/an(a)?emia|iron/.test(cond) && r.goal === "Anemia" ? 9 : 0);
+  return ["HCM", "THR", "Drink"].map(t => S.recipes.filter(r => r.mealType === t).sort((a, b) => sc(b) - sc(a))[0]).filter(Boolean);
 }
-
-// =========================================================
-// AI INNOVATION LAB (RADAR & BUDGET SIMULATOR)
-// =========================================================
-async function runClimateRadar() {
-  const outBox = document.getElementById("radar-output");
-  outBox.style.display = "block";
-  outBox.innerHTML = "⏳ Running Python climate-malnutrition model...";
-
-  const res = await fetch("/api/radar", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      city: document.getElementById("radar-city").value,
-      samRate: document.getElementById("radar-sam").value,
-      water: document.getElementById("radar-water").value
-    })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    outBox.innerHTML = `❌ ${data.error}`;
-    return;
-  }
-
-  outBox.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <strong>14-Day Vulnerability Index: ${data.riskScore} / 100</strong>
-      <span class="status-badge status-${data.badge}">${data.level}</span>
-    </div>
-    <p style="font-size:0.88rem; margin-bottom:6px;">
-      📍 <b>${data.weather.city}, ${data.weather.state}</b> • Live Temp: <b>${data.weather.temp}°C</b> (${data.weather.climateLabel})<br>
-      🌾 <b>Indigenous Shield Crops:</b> ${data.weather.staples}
-    </p>
-    <p style="font-size:0.88rem; color:#1e3a8a; font-weight:700;">${data.directive}</p>
-  `;
+const curChild = () => S.children[$("p-child").value || 0];
+function cardPreview() {
+  const c = curChild(); if (!c) return; const bmi = (c.weight / (c.height / 100) ** 2).toFixed(1);
+  $("card-prev").innerHTML = `<div class="rx"><div><b>PoshanDrishti · Nutritional Prescription</b><span class="badge ${c.status}">${c.status}</span></div><div>
+    <p><b>${esc(c.name)}</b> · ${c.age} months (${esc(c.gender)}) · ${esc(c.city)}, ${esc(c.state)}</p><p>${c.weight} kg · ${c.height} cm · BMI ${bmi} · Z ${c.zScore}</p>
+    <p>Note: ${esc(c.condition)}</p><p>Target: ${c.status === "SAM" ? "800 kcal / 22 g protein" : "500 kcal / 14 g protein"}</p>
+    ${rxFor(c).map((m, i) => `<div class="m"><b>Rx ${i + 1}: ${esc(m.name)}</b> (${m.kcal} kcal)<br><small>${m.ingredients.map(x => `${esc(x.item)} ${x.qty}${x.unit}`).join(", ")}</small></div>`).join("")}</div></div>`;
 }
+$("p-child").onchange = cardPreview;
+$("pdf-btn").onclick = () => {
+  const c = curChild(); if (!c) return; const doc = new jspdf.jsPDF({ format: "a4" });
+  doc.setFillColor(234, 88, 12); doc.rect(0, 0, 210, 22, "F"); doc.setTextColor(255); doc.setFontSize(13); doc.text("POSHANDRISHTI - NUTRITIONAL PRESCRIPTION & HEALTH CARD", 12, 11);
+  doc.setFontSize(9); doc.text(`ID #PD-${c.id} | ${new Date().toLocaleDateString("en-IN")}`, 12, 18);
+  doc.setTextColor(15, 23, 42); doc.setFontSize(10);
+  let y = 34; const line = (t, x = 12, h = 5) => { const ls = doc.splitTextToSize(t, 185); if (y + ls.length * h > 285) { doc.addPage(); y = 15; } doc.text(ls, x, y); y += ls.length * h + 1; };
+  line(`Child Name: ${c.name} (${c.age} Mos, ${c.gender}) | Location: ${c.city}, ${c.state}`);
+  line(`Vitals: ${c.weight} kg | ${c.height} cm | WHO Status: ${c.status} (Z-Score: ${c.zScore})`); line(`Clinical Note: ${c.condition}`);
+  line(`Regional staples: ${S.staples[c.state] || "Local millets, pulses & greens"}`); y += 4;
+  rxFor(c).forEach((m, i) => { doc.setFont("helvetica", "bold"); line(`Rx ${i + 1}: ${m.name} (${m.kcal} kcal, ${m.protein} g protein, Rs.${m.cost.toFixed(2)})`); doc.setFont("helvetica", "normal");
+    line("Ingredients: " + m.ingredients.map(x => `${x.item} (${x.qty}${x.unit})`).join(", "), 14); line("Method: " + m.steps.join(" "), 14); y += 3; });
+  doc.setTextColor(153, 27, 27); line("REFER TO PHC: swelling of both feet, unable to drink, persistent vomiting, high fever, fast breathing."); doc.save(`Rx_Card_${c.name.replace(/\W+/g, "_")}.pdf`);
+};
 
-function updateBudgetSimulator() {
-  const baseBudget = parseFloat(document.getElementById("sim-budget").value);
-  document.getElementById("sim-budget-val").innerText = `₹${baseBudget.toFixed(2)}`;
-  const addEgg = document.getElementById("sim-egg").checked;
-  const addMillet = document.getElementById("sim-millet").checked;
-
-  const totalCost = baseBudget + (addEgg ? 2.5 : 0) + (addMillet ? 1.5 : 0);
-  const protein = (baseBudget * 1.45 + (addEgg ? 6.5 : 0) + (addMillet ? 4.8 : 0)).toFixed(1);
-  const kcal = Math.round(baseBudget * 42 + (addEgg ? 85 : 0) + (addMillet ? 110 : 0));
-  const recoveryWeeks = Math.max(4, (18 - protein * 0.32 - kcal * 0.008).toFixed(1));
-
-  document.getElementById("sim-metrics-grid").innerHTML = `
-    <div class="sim-pill"><small>Effective Cost / Day</small><strong>₹${totalCost.toFixed(2)}</strong></div>
-    <div class="sim-pill"><small>Daily Protein</small><strong>${protein} g</strong></div>
-    <div class="sim-pill"><small>Daily Energy</small><strong>${kcal} kcal</strong></div>
-    <div class="sim-pill"><small>Est. SAM Recovery</small><strong>${recoveryWeeks} Weeks</strong></div>
-  `;
-
-  const weeks = Array.from({ length: 13 }, (_, i) => `Wk ${i}`);
-  const staticZ = weeks.map((_, w) => Number((-3.2 + w * 0.09).toFixed(2)));
-  const gainRate = Math.min(0.28, protein / 110);
-  const optZ = weeks.map((_, w) => Number(Math.min(0.2, -3.2 + w * gainRate).toFixed(2)));
-
-  destroyChart("recovery");
-  charts.recovery = new Chart(document.getElementById("recoveryCurveChart"), {
-    type: "line",
-    data: {
-      labels: weeks,
-      datasets: [
-        { label: "Standard Static Meal", data: staticZ, borderColor: "#94a3b8", tension: 0.3 },
-        { label: "PoshanDrishti Optimized", data: optZ, borderColor: "#15803d", backgroundColor: "rgba(21,128,61,0.1)", fill: true, tension: 0.3 }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: -3.5, max: 0.5 } } }
-  });
+/* ---------- climate lab ---------- */
+$("radar-btn").onclick = async () => {
+  const o = $("radar-out"); o.innerHTML = `<p class="muted">Scanning…</p>`;
+  const { ok, d } = await post("/api/radar", { city: $("x-city").value, samRate: $("x-sam").value, water: $("x-water").value });
+  o.innerHTML = ok ? `<div class="note"><b>${d.riskScore}/100</b> <span class="badge ${d.badge}">${esc(d.level)}</span><p>${esc(d.weather.city)}, ${esc(d.weather.state)} · ${d.weather.temp}°C · ${esc(d.weather.season)}</p><p>${esc(d.directive)}</p></div>${d.series ? `<h3 style="margin-top:18px">Temperature &amp; rainfall: past 7 + next 7 days</h3><div class="chart sm"><canvas id="c-clim"></canvas></div>` : `<p class="muted">Forecast series unavailable.</p>`}` : `<p style="color:#991b1b">${esc(d.error)}</p>`;
+  if (ok) climChart(d.series);
+};
+function climChart(s) {
+  if (!s) return; const t = s.dates.map((x, i) => i === s.today_index ? x + " ●" : x);
+  mk("clim", "c-clim", { data: { labels: t, datasets: [
+    { type: "line", label: "Max °C", data: s.tmax, borderColor: "#ea580c", backgroundColor: "#ea580c", tension: .35, yAxisID: "y" },
+    { type: "bar", label: "Rain mm", data: s.rain, backgroundColor: "rgba(59,130,246,.55)", borderRadius: 4, yAxisID: "y1" }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: "°C" } }, y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "mm" } } } } });
 }
-
-// =========================================================
-// RECIPE BANK & A5 PDF GENERATOR
-// =========================================================
-function renderRecipeBank() {
-  const climate = document.getElementById("recipe-climate-filter").value;
-  const goal = document.getElementById("recipe-goal-filter").value;
-  const scale = parseInt(document.getElementById("recipe-scale-select").value);
-  const grid = document.getElementById("recipe-cards-grid");
-
-  const filtered = appState.recipes.filter(r =>
-    (climate === "All" || r.climate === climate) &&
-    (goal === "All" || r.goal === goal)
-  );
-
-  grid.innerHTML = filtered.map(r => `
-    <div class="recipe-card lift-card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span class="tag">${r.region}</span>
-        <span class="badge-jan">${scale === 1 ? "1 Child" : "25 Kids Batch"}</span>
-      </div>
-      <h4 style="margin:8px 0 4px; color:#1e3a8a; font-size:1.05rem;">${r.name}</h4>
-      <div class="recipe-meta">
-        <span class="tag">💰 ₹${(r.cost * scale).toFixed(2)} total</span>
-        <span class="tag">🔥 ${r.kcal} kcal/child</span>
-        <span class="tag">💪 ${r.protein}g protein/child</span>
-      </div>
-      <details class="recipe-drawer" open>
-        <summary>📖 Ingredients (${scale === 1 ? "1 Child" : "25-Child Batch"}) & Method</summary>
-        <ul>${r.ingredients.map(i => `<li><b>${i.qty * scale} ${i.unit}</b> ${i.item}</li>`).join("")}</ul>
-        <ol>${r.steps.map(s => `<li>${s}</li>`).join("")}</ol>
-      </details>
-    </div>
-  `).join("");
+function trends() {
+  const T = S.trends; if (!T) return;
+  mk("t1", "c-trend", { type: "line", data: { labels: T.months, datasets: [
+    { label: "Healthy growth %", data: T.healthy, borderColor: "#15803d", backgroundColor: "rgba(21,128,61,.12)", fill: true, tension: .4 },
+    { label: "THR delivery %", data: T.thr, borderColor: "#ea580c", tension: .4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 70, max: 100 } } } });
+  const zc = ["#1e3a8a", "#15803d", "#ea580c", "#a855f7", "#0891b2", "#dc2626"];
+  mk("t2", "c-zone", { type: "line", data: { labels: T.months, datasets: Object.entries(T.zoneSam).map(([z, v], i) => ({ label: z, data: v, borderColor: zc[i], tension: .4, pointRadius: 2 })) }, options: { responsive: true, maintainAspectRatio: false } });
+  mk("t3", "c-nut", { type: "radar", data: { labels: T.nutrients.labels, datasets: [
+    { label: "Standard ICDS", data: T.nutrients.standard, borderColor: "#94a3b8", backgroundColor: "rgba(148,163,184,.15)" },
+    { label: "Millet-fortified", data: T.nutrients.millet, borderColor: "#1e3a8a", backgroundColor: "rgba(30,58,138,.18)" }] }, options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100 } } } });
 }
-
-function populatePDFChildDropdown() {
-  const sel = document.getElementById("pdf-child-select");
-  sel.innerHTML = appState.children.map((c, idx) =>
-    `<option value="${idx}">${c.name} (${c.age}m • ${c.status} • ${c.city}, ${c.state})</option>`
-  ).join("");
+function budget() {
+  const b = +$("b-range").value, egg = $("b-egg").checked, mil = $("b-mil").checked; $("b-val").textContent = "₹" + b.toFixed(2);
+  const prot = b * 1.45 + (egg ? 6.5 : 0) + (mil ? 4.8 : 0), kcal = Math.round(b * 42 + (egg ? 85 : 0) + (mil ? 110 : 0));
+  const wks = Math.max(4, 18 - prot * .32 - kcal * .008), rate = Math.min(.28, prot / 110);
+  $("b-out").innerHTML = [["Cost / day", "₹" + (b + (egg ? 2.5 : 0) + (mil ? 1.5 : 0)).toFixed(2)], ["Protein", prot.toFixed(1) + " g"], ["Energy", kcal + " kcal"], ["Est. recovery", wks.toFixed(1) + " wks"]].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join("");
+  const w = Array.from({ length: 13 }, (_, i) => "Wk " + i);
+  mk("r", "c-rec", { type: "line", data: { labels: w, datasets: [{ label: "Static meal", data: w.map((_, i) => -3.2 + i * .09), borderColor: "#94a3b8", pointRadius: 0 }, { label: "Fortified plan", data: w.map((_, i) => Math.min(.2, -3.2 + i * rate)), borderColor: "#15803d", pointRadius: 0, fill: true, backgroundColor: "rgba(21,128,61,.1)" }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: -3.5, max: .5 } } } });
 }
+["b-range", "b-egg", "b-mil"].forEach(i => $(i).oninput = budget);
 
-function renderHealthCardPreview() {
-  const sel = document.getElementById("pdf-child-select");
-  const child = appState.children[sel.value || 0] || appState.children[0];
-  if (!child) return;
-  const staples = appState.stateStaples[child.state] || "Local Millets, Pulses & Greens";
-
-  document.getElementById("health-card-preview").innerHTML = `
-    <div style="border:2px solid #1e3a8a; border-radius:12px; overflow:hidden;">
-      <div style="background:#ea580c; color:#fff; padding:12px 16px; font-weight:800;">
-        🇮🇳 POSHANDRISHTI — CHILD HEALTH CARD ("Sahi Poshan, Bachpan Roshan")
-      </div>
-      <div style="padding:14px 16px; font-size:0.9rem; line-height:1.7;">
-        <div><b>Child Name:</b> ${child.name} &nbsp;|&nbsp; <b>Age/Gender:</b> ${child.age} Months (${child.gender})</div>
-        <div><b>Location:</b> ${child.city}, ${child.state}</div>
-        <div><b>WHO Triage Status:</b> <span class="status-badge status-${child.status}">${child.status} (Z-Score: ${child.zScore})</span></div>
-        <div><b>Clinical Note:</b> ${child.condition}</div>
-        <div><b>Daily ICDS Meal Allocation:</b> ${child.cost} / day</div>
-        <hr style="margin:10px 0; border-color:#e2e8f0;">
-        <div><b>Regional Staples:</b> ${staples}</div>
-      </div>
-    </div>
-  `;
+/* ---------- floating chatbot ---------- */
+let hist = [], card = null;
+const bubble = (who, t) => { const d = document.createElement("div"); d.className = "msg " + who; d.textContent = t; $("chat-log").appendChild(d); $("chat-log").scrollTop = 1e9; return d; };
+const toggle = open => { $("chat-win").classList.toggle("hidden", !open); $("chat-fab").classList.toggle("hidden", open); if (open) $("chat-in").focus(); };
+$("chat-fab").onclick = () => toggle(true); $("chat-x").onclick = () => toggle(false);
+async function ask(text) {
+  bubble("user", text); const wait = bubble("bot", "Thinking…");
+  const { ok, d } = await post("/api/chat", { message: text, history: hist.slice(-8), cardProfile: card, apiKey: localStorage.getItem("pd_groq") });
+  wait.remove(); const r = ok ? d.reply : (d.error || "Something went wrong. Please try again.");
+  bubble("bot", r); hist.push({ role: "user", content: text }, { role: "assistant", content: r });
 }
-
-function downloadChildHealthCardPDF() {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ format: "a5", orientation: "portrait" });
-  const sel = document.getElementById("pdf-child-select");
-  const child = appState.children[sel.value || 0] || appState.children[0];
-  const staples = appState.stateStaples[child.state] || "Local Millets, Pulses & Greens";
-
-  doc.setFillColor(234, 88, 12);
-  doc.rect(0, 0, 148, 26, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(13);
-  doc.setFont("helvetica", "bold");
-  doc.text("POSHANDRISHTI - ANGANWADI HEALTH CARD", 10, 11);
-  doc.setFontSize(9);
-  doc.text("Sahi Poshan, Bachpan Roshan | Child Nutrition Portal (0-6 Yrs)", 10, 19);
-
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10);
-  doc.text(`Child Name: ${child.name}`, 12, 38);
-  doc.text(`Age & Gender: ${child.age} Months | ${child.gender}`, 12, 46);
-  doc.text(`Location: ${child.city}, ${child.state}`, 12, 54);
-  doc.text(`WHO Growth Status: ${child.status} (Z-Score: ${child.zScore})`, 12, 62);
-  doc.text(`Daily Meal Budget: ${child.cost} / day`, 12, 70);
-
-  doc.setDrawColor(30, 58, 138);
-  doc.line(12, 76, 136, 76);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Recommended Regional Staples:", 12, 85);
-  doc.setFont("helvetica", "normal");
-  doc.text(doc.splitTextToSize(staples, 122), 12, 92);
-
-  doc.setFont("helvetica", "bold");
-  doc.text("Caregiver & Anganwadi Feeding Protocol:", 12, 108);
-  doc.setFont("helvetica", "normal");
-  const advice = child.status === "SAM"
-    ? "CRITICAL SAM CARE: Provide 6 small calorie-dense meals daily enriched with 2 tsp ghee/oil and THR peanut-jaggery laddu. Attend weekly VHSND weigh-ins."
-    : child.status === "MAM"
-    ? "MAM RECOVERY: Fortify daily Hot Cooked Meal with 1 boiled egg or 20g roasted chana/sattu powder and moringa leaves."
-    : "HEALTHY GROWTH: Continue daily ICDS Hot Cooked Meal, seasonal fruits, and safe drinking water.";
-  doc.text(doc.splitTextToSize(advice, 122), 12, 115);
-
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text("Anganwadi Worker Signature: ______________________", 12, 185);
-  doc.text("Poshan Helpline: 14408 | Childline: 1098", 12, 195);
-
-  doc.save(`PoshanDrishti_Card_${child.name.replace(/\s+/g, "_")}.pdf`);
-}
-
-window.addEventListener("DOMContentLoaded", loadBackendBootstrap);
+$("chat-form").onsubmit = e => { e.preventDefault(); const t = $("chat-in").value.trim(); if (t) { $("chat-in").value = ""; ask(t); } };
+document.querySelectorAll(".chips button").forEach(b => b.onclick = () => ask(b.textContent));
+$("groq").value = localStorage.getItem("pd_groq") || ""; $("groq").onchange = e => localStorage.setItem("pd_groq", e.target.value.trim());
+$("card-file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);
+  const { ok, d } = await api("/api/parse-card", { method: "POST", body: fd });
+  if (!ok) return bubble("bot", d.error);
+  card = d.profile; $("card-badge").textContent = `Card: ${card.name} (${card.status})`; bubble("bot", `Loaded ${card.name}'s card (${card.age}m, ${card.state}, ${card.status}). What would you like to know?`);
+};
+bubble("bot", "Namaste! 🙏 I'm Poshan Sahayak. Ask me about child growth, local foods, recipes, climate and health, or upload a health card.");
+load();
